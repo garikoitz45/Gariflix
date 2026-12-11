@@ -21,16 +21,14 @@ jobs:
           java-version: '17'
 
       - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Instalar SDK 35
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Preparar Gradle
-        run: chmod +x gradlew
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Compilar APK
-        run: ./gradlew --no-daemon clean assembleDebug
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon clean assembleDebug
 
       - name: Publicar APK
         uses: actions/upload-artifact@v4
