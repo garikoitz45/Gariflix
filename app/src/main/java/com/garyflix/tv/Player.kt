@@ -1,0 +1,121 @@
+package com.garyflix.tv
+
+import android.app.Activity
+import android.content.pm.ActivityInfo
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.C as MediaC
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.delay
+
+@Composable
+fun PlayerScreen(repo: Repo, r: Route.Play, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val activity = ctx as? Activity
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val exo = remember {
+        ExoPlayer.Builder(ctx).build().apply {
+            // Audio order: Spain Spanish, Latin American Spanish, generic Spanish.
+            // English is not an automatic fallback; Media3 keeps the source default
+            // when none of the preferred Spanish tracks is available.
+            trackSelectionParameters = trackSelectionParameters.buildUpon()
+                .setPreferredAudioLanguages("es-ES", "es-419", "es")
+                .build()
+            setMediaItem(MediaItem.fromUri(r.url))
+            val resume = repo.positionFor(r.key)
+            if (resume > 5) seekTo(resume * 1000L)
+            playWhenReady = true
+            prepare()
+        }
+    }
+
+    fun save() {
+        val d = exo.duration
+        if (d > 0 && d != MediaC.TIME_UNSET) {
+            repo.saveProgress(
+                r.key, r.media.type, r.title, r.media.poster, r.url,
+                (exo.currentPosition / 1000).toInt(), (d / 1000).toInt(),
+            )
+        }
+    }
+
+    DisposableEffect(Unit) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(e: PlaybackException) {
+                error = e.message ?: "Error de reproducción"
+            }
+        }
+        exo.addListener(listener)
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        val controller = activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller?.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose {
+            save()
+            exo.removeListener(listener)
+            exo.release()
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(15_000)
+            save()
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(
+            factory = { c ->
+                PlayerView(c).apply {
+                    player = exo
+                    useController = true
+                    keepScreenOn = true
+                    isFocusable = true
+                    requestFocus()
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(Modifier.align(Alignment.TopStart).padding(12.dp)) {
+            Tv(onClose, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) {
+                Text("✕", modifier = Modifier.background(Color(0x99000000)).padding(horizontal = 14.dp, vertical = 8.dp))
+            }
+        }
+        val err = error
+        if (err != null) {
+            Column(Modifier.align(Alignment.Center).background(Color(0xCC000000)).padding(20.dp)) {
+                Text("No se pudo reproducir", color = Color.White)
+                Text(err, color = C.dim, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp))
+                Btn("Volver", primary = true, onClick = onClose)
+            }
+        }
+    }
+}

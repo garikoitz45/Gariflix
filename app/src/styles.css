@@ -1,0 +1,134 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #070708;
+  --color-surface: #141416;
+  --color-surface-2: #1c1c1f;
+  --color-fg: #f3eee6;
+  --color-muted: #8c8882;
+  --color-subtle: #5e5c58;
+  --color-brand: #c44536;
+  --color-primary: #f3eee6;
+  --color-primary-fg: #070708;
+  --color-border: rgb(243 238 230 / 0.12);
+  --color-match: #8fbf9f;
+  --color-danger: #c44536;
+
+  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces", "Times New Roman", ui-serif, Georgia, serif;
+
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+
+  --shadow-border: 0 0 0 1px rgb(243 238 230 / 0.08);
+  --shadow-border-hover: 0 0 0 1px rgb(243 238 230 / 0.14);
+}
+
+:root {
+  --motion-stagger: 40ms;
+  --motion-micro: 80ms;
+  --motion-quick: 150ms;
+  --motion-fast: 250ms;
+  --motion-medium: 350ms;
+  --motion-slow: 400ms;
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --card-w: 8.5rem;
+}
+
+@media (min-width: 640px) {
+  :root { --card-w: 9.5rem; }
+}
+@media (min-width: 768px) {
+  :root { --card-w: 10.5rem; }
+}
+@media (min-width: 1024px) {
+  :root { --card-w: 12rem; }
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html,
+  body,
+  #app {
+    background: var(--color-bg);
+    color: var(--color-fg);
+    min-height: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  img {
+    outline: 1px solid rgb(243 238 230 / 0.08);
+    outline-offset: -1px;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--color-brand) 70%, black);
+    color: var(--color-fg);
+  }
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.hero-mask {
+  background: linear-gradient(
+    to top,
+    var(--color-bg) 0%,
+    rgb(7 7 8 / 0.55) 38%,
+    rgb(7 7 8 / 0.12) 62%,
+    transparent 80%
+  );
+}
+
+.hero-side-mask {
+  background: linear-gradient(
+    to right,
+    rgb(7 7 8 / 0.88) 0%,
+    rgb(7 7 8 / 0.45) 38%,
+    transparent 62%
+  );
+}
+
+.poster-fade {
+  background: linear-gradient(to top, rgb(7 7 8 / 0.92) 0%, transparent 42%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
