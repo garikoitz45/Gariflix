@@ -5,6 +5,12 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -95,7 +101,26 @@ fun CatalogSectionScreen(repo: Repo, nav: Nav, section: String) {
                     .border(1.dp, C.line, RoundedCornerShape(10.dp))
                     .padding(12.dp)
             ) {
-                Column(Modifier.weight(1f)) {
+                if (!item.poster.isNullOrBlank()) {
+                    AsyncImage(
+                        model = item.poster,
+                        contentDescription = item.name,
+                        modifier = Modifier.width(88.dp)
+                            .aspectRatio(2f / 3f)
+                            .clip(RoundedCornerShape(8.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Box(
+                        Modifier.width(88.dp)
+                            .aspectRatio(2f / 3f)
+                            .background(C.card, RoundedCornerShape(8.dp)),
+                        contentAlignment = androidx.compose.ui.Alignment.Center
+                    ) {
+                        Text(item.name.take(1).uppercase(), color = C.red, fontSize = 28.sp)
+                    }
+                }
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(item.name, fontWeight = FontWeight.Bold)
                     Text(item.type, color = C.dim, fontSize = 12.sp)
                 }

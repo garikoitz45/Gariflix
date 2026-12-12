@@ -218,46 +218,140 @@ fun AddonsScreen(repo: Repo, nav: Nav) {
 
 @Composable
 fun SettingsScreen(repo: Repo, nav: Nav) {
+    var page by remember { mutableStateOf("Ajustes") }
     var server by remember(repo.apiBaseState) { mutableStateOf(repo.apiBaseState) }
     var saved by remember { mutableStateOf(false) }
+    var audio by remember { mutableStateOf(repo.getSetting("audio_language", "es-ES")) }
     val scope = rememberCoroutineScope()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        sec { Text("Ajustes", fontSize = 26.sp, fontWeight = FontWeight.Black) }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         sec {
-            Text("Cuenta", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            val u = repo.user
-            if (u != null) {
-                Text("${u.displayName} · ${u.email}", color = C.dim, modifier = Modifier.padding(top = 6.dp))
-                Text(
-                    if (repo.syncing) "Sincronizando…" else repo.lastSync.ifBlank { "Biblioteca, progreso y complementos sincronizados" },
-                    color = C.mute, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
-                )
-                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Btn("Sincronizar ahora", primary = true) { scope.launch { repo.sync() } }
-                    Btn("Cerrar sesión") { repo.logout() }
-                }
-            } else {
-                Text(
-                    "Inicia sesión para sincronizar biblioteca, progreso y complementos en todos tus dispositivos.",
-                    color = C.mute, modifier = Modifier.padding(top = 6.dp),
-                )
-                Box(Modifier.padding(top = 12.dp)) { Btn("Iniciar sesión", primary = true) { nav.push(Route.Login) } }
+            Text(page, fontSize = 26.sp, fontWeight = FontWeight.Black)
+            if (page != "Ajustes") {
+                Btn("← Ajustes") { page = "Ajustes" }
             }
         }
-        sec {
-            Text("Servidor de sincronización", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            OutlinedTextField(
-                value = server, onValueChange = { server = it; saved = false }, singleLine = true,
-                label = { Text("http://192.168.1.50:4000") }, colors = fieldColors(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+
+        if (page == "Ajustes") {
+            val categories = listOf(
+                "Apariencia", "Reproducción", "Audio y subtítulos",
+                "Contenido", "Complementos", "Cuenta y servidor", "Avanzado"
             )
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Btn("Guardar") { repo.setApiBase(server); saved = true }
+            categories.forEach { category ->
+                sec {
+                    Btn(category, primary = true) { page = category }
+                }
             }
-            if (saved) Text("Guardado", color = C.mute, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+        } else when (page) {
+            "Apariencia" -> {
+                sec {
+                    Text("Tema", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Tema negro con azul eléctrico. Identidad visual actual de GARIFLIX.", color = C.dim)
+                }
+                sec {
+                    Text("Interfaz", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Diseño adaptado a Android TV y navegación con mando.", color = C.dim)
+                }
+            }
+            "Reproducción" -> {
+                sec {
+                    Text("Reproductor predeterminado", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("ExoPlayer (integrado)", color = C.red)
+                    Text("VLC, VMP Player y Ace Stream todavía no están integrados en esta versión.", color = C.dim)
+                }
+                sec {
+                    Text("Reproducción externa", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("La selección de reproductores externos estará disponible cuando se integren sus aplicaciones y lanzadores.", color = C.dim)
+                }
+                sec {
+                    Text("Torrents", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Los enlaces magnet requieren un motor torrent compatible. Todavía no están disponibles.", color = C.dim)
+                }
+            }
+            "Audio y subtítulos" -> {
+                sec {
+                    Text("Idioma de audio preferido", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (audio == "es-ES") "Castellano primero" else "Español latino primero",
+                        color = C.red,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                    Btn("Cambiar preferencia") {
+                        audio = if (audio == "es-ES") "es-419" else "es-ES"
+                        repo.saveSetting("audio_language", audio)
+                    }
+                    Text("Se mantiene el audio original si no hay una pista en español. En anime también se permite inglés como alternativa.", color = C.dim)
+                }
+                sec {
+                    Text("Subtítulos", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("La configuración avanzada de subtítulos estará disponible en una actualización posterior.", color = C.dim)
+                }
+            }
+            "Contenido" -> {
+                sec {
+                    Text("Catálogo", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Se muestra contenido procedente de tus complementos. El contenido de demostración se ha retirado de las pantallas principales.", color = C.dim)
+                }
+                sec {
+                    Text("Biblioteca", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Tus elementos guardados y el progreso de reproducción se conservan.", color = C.dim)
+                }
+            }
+            "Complementos" -> {
+                sec {
+                    Text("Fuentes instaladas", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("${repo.addons.size} complementos instalados.", color = C.dim)
+                    Btn("Gestionar fuentes", primary = true) { nav.tab = 7 }
+                }
+            }
+            "Cuenta y servidor" -> {
+                sec {
+                    Text("Cuenta", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    val u = repo.user
+                    if (u != null) {
+                        Text("${u.displayName} · ${u.email}", color = C.dim)
+                        Text(
+                            if (repo.syncing) "Sincronizando…" else repo.lastSync.ifBlank { "Biblioteca, progreso y complementos sincronizados" },
+                            color = C.mute,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Btn("Sincronizar ahora", primary = true) { scope.launch { repo.sync() } }
+                            Btn("Cerrar sesión") { repo.logout() }
+                        }
+                    } else {
+                        Text("Inicia sesión para sincronizar tus datos entre dispositivos.", color = C.dim)
+                        Btn("Iniciar sesión", primary = true) { nav.push(Route.Login) }
+                    }
+                }
+                sec {
+                    Text("Servidor de sincronización", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = server,
+                        onValueChange = { server = it; saved = false },
+                        singleLine = true,
+                        label = { Text("Dirección del servidor") },
+                        colors = fieldColors(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    )
+                    Btn("Guardar") { repo.setApiBase(server); saved = true }
+                    if (saved) Text("Guardado", color = C.mute, fontSize = 13.sp)
+                }
+            }
+            "Avanzado" -> {
+                sec {
+                    Text("Información", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("GARIFLIX ${BuildConfig.VERSION_NAME}", color = C.dim)
+                    Text("Las funciones que todavía no están integradas se identifican como pendientes.", color = C.mute)
+                }
+            }
         }
-        sec { Text("Garyflix ${BuildConfig.VERSION_NAME}", color = C.mute, fontSize = 12.sp) }
     }
 }
 

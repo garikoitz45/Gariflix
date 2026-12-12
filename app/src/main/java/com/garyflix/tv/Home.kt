@@ -98,7 +98,6 @@ fun HomeScreen(repo: Repo, nav: Nav) {
             }
         } else {
             // "Continuar viendo" / "Seguir viendo" eliminado
-            item { MediaRow("Demo / contenido de ejemplo", Demo.items, onOpen = open) }
             if (repo.library.isNotEmpty()) item {
                 MediaRow("Mi biblioteca", repo.library.toList(), onOpen = open)
             }
@@ -151,8 +150,8 @@ private fun Hero(nav: Nav) {
                 modifier = Modifier.padding(top = 8.dp),
             )
             Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Btn("▶ Reproducir demo", primary = true) { nav.push(Route.Detail(Demo.items[0])) }
-                Btn("🧩 Addons") { nav.tab = 2 }
+                Btn("Películas", primary = true) { nav.tab = 1 }
+                Btn("🧩 Fuentes") { nav.tab = 7 }
             }
         }
     }

@@ -43,8 +43,14 @@ fun PlayerScreen(repo: Repo, r: Route.Play, onClose: () -> Unit) {
             // Audio order: Spain Spanish, Latin American Spanish, generic Spanish.
             // English is not an automatic fallback; Media3 keeps the source default
             // when none of the preferred Spanish tracks is available.
+            val audioOrder = when (repo.getSetting("audio_language", "es-ES")) {
+                "es-419" -> arrayOf("es-419", "es-ES", "es")
+                else -> arrayOf("es-ES", "es-419", "es")
+            }
+            val languages = if (r.media.type.equals("anime", true))
+                audioOrder + "en" else audioOrder
             trackSelectionParameters = trackSelectionParameters.buildUpon()
-                .setPreferredAudioLanguages("es-ES", "es-419", "es")
+                .setPreferredAudioLanguages(*languages)
                 .build()
             setMediaItem(MediaItem.fromUri(r.url))
             val resume = repo.positionFor(r.key)

@@ -53,6 +53,13 @@ class Repo(ctx: Context) {
     val addons = mutableStateListOf<Addon>()
     val history = mutableStateListOf<Hist>()
 
+    fun getSetting(key: String, default: String): String =
+        sp.getString(key, default) ?: default
+
+    fun saveSetting(key: String, value: String) {
+        sp.edit().putString(key, value).apply()
+    }
+
     init {
         library.setTo(readList("library").mapNotNull { runCatching { mediaFrom(it) }.getOrNull() })
         addons.setTo(readList("addons").mapNotNull { runCatching { addonFrom(it) }.getOrNull() })
@@ -391,10 +398,9 @@ class Repo(ctx: Context) {
     }
 
     suspend fun search(q: String): List<Media> = coroutineScope {
-        val demo = Demo.items.filter { it.name.contains(q, ignoreCase = true) }
         val cats = addons.toList().map { async { catalogsOf(it) } }.awaitAll().flatten().filter { it.searchable }
         val found = cats.map { async { loadCatalog(it, q) } }.awaitAll().flatten()
-        (demo + found).distinctBy { it.id }
+        found.distinctBy { it.id }
     }
 
     suspend fun loadMeta(m: Media): Detail {
