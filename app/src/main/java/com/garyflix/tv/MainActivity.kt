@@ -4,10 +4,15 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -77,9 +82,11 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun App(repo: Repo) {
     val nav = remember { Nav() }
+    var menuHidden by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { repo.sync() }
     BackHandler(enabled = nav.stack.isNotEmpty()) { nav.pop() }
     BackHandler(enabled = nav.stack.isEmpty() && nav.tab != 0) { nav.tab = 0 }
+    BackHandler(enabled = menuHidden) { menuHidden = false }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = C.red, background = C.bg, surface = C.bg, onSurface = Color.White)) {
         Surface(Modifier.fillMaxSize(), color = C.bg, contentColor = Color.White) {
@@ -93,7 +100,20 @@ fun App(repo: Repo) {
                     is Route.Detail -> DetailScreen(repo, top.media, nav)
                     Route.Login -> LoginScreen(repo) { nav.pop() }
                     null -> Row(Modifier.fillMaxSize()) {
-                        SideRail(repo, nav)
+                        AnimatedVisibility(
+                            visible = !menuHidden,
+                            enter = expandHorizontally(animationSpec = tween(220)),
+                            exit = shrinkHorizontally(animationSpec = tween(220)),
+                        ) {
+                            SideRail(repo, nav, onHideMenu = { menuHidden = true })
+                        }
+                        if (menuHidden) {
+                            Box(
+                                Modifier.width(18.dp).fillMaxHeight()
+                                    .background(Color(0xFF101010))
+                                    .clickable { menuHidden = false },
+                            )
+                        }
                         Box(Modifier.weight(1f).fillMaxHeight()) {
                             when (nav.tab) {
                                 0 -> HomeScreen(repo, nav)
@@ -116,7 +136,7 @@ fun App(repo: Repo) {
  * - Se retrae automáticamente tras ~2,2 s sin foco.
  */
 @Composable
-fun SideRail(repo: Repo, nav: Nav) {
+fun SideRail(repo: Repo, nav: Nav, onHideMenu: () -> Unit) {
     var railFocused by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
 
@@ -168,6 +188,7 @@ fun SideRail(repo: Repo, nav: Nav) {
                 expanded = expanded,
                 onClick = { nav.tab = i },
                 onFocused = { railFocused = true },
+                onDoubleClick = onHideMenu,
             )
             Spacer(Modifier.height(4.dp))
         }
@@ -183,6 +204,7 @@ fun SideRail(repo: Repo, nav: Nav) {
                 expanded = expanded,
                 onClick = { nav.tab = 3 },
                 onFocused = { railFocused = true },
+                onDoubleClick = onHideMenu,
             )
         } else {
             RailItem(
@@ -192,11 +214,13 @@ fun SideRail(repo: Repo, nav: Nav) {
                 expanded = expanded,
                 onClick = { nav.push(Route.Login) },
                 onFocused = { railFocused = true },
+                onDoubleClick = onHideMenu,
             )
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RailItem(
     icon: String,
@@ -205,6 +229,7 @@ private fun RailItem(
     expanded: Boolean,
     onClick: () -> Unit,
     onFocused: () -> Unit,
+    onDoubleClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     val bg = when {
@@ -224,10 +249,11 @@ private fun RailItem(
             .clip(shape)
             .background(bg)
             .then(if (focused || selected) Modifier.border(2.dp, if (selected) C.red else Color(0x66FFFFFF), shape) else Modifier)
-            .clickable(
+            .combinedClickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = onClick,
+                onDoubleClick = onDoubleClick,
             )
             .padding(vertical = 10.dp, horizontal = 8.dp),
         contentAlignment = Alignment.CenterStart,
