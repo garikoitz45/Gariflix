@@ -36,7 +36,30 @@ data class CatalogRef(
     val needsExtra: Boolean,
 )
 
-data class StreamOption(val title: String, val url: String?, val note: String? = null)
+data class StreamOption(
+    val title: String,
+    val url: String?,
+    val note: String? = null,
+    val infoHash: String? = null,
+    val fileIdx: Int? = null,
+    val trackers: List<String> = emptyList(),
+    val magnet: String? = null,
+) {
+    val isTorrent: Boolean
+        get() = !infoHash.isNullOrBlank() || magnet?.startsWith("magnet:", true) == true
+
+    val magnetUri: String?
+        get() = magnet?.takeIf { it.startsWith("magnet:", true) }
+            ?: infoHash?.takeIf { it.isNotBlank() }?.let { hash ->
+                buildString {
+                    append("magnet:?xt=urn:btih:")
+                    append(hash)
+                    trackers.forEach {
+                        append("&tr=").append(java.net.URLEncoder.encode(it, "UTF-8"))
+                    }
+                }
+            }
+}
 
 data class Hist(
     val mediaId: String,

@@ -27,10 +27,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import android.os.Handler
+import android.os.Looper
 import coil.compose.AsyncImage
 
 @Composable
 fun DetailScreen(repo: Repo, media: Media, nav: Nav) {
+    val context = LocalContext.current
+    var torrentLoading by remember { mutableStateOf(false) }
+    var torrentError by remember { mutableStateOf<String?>(null) }
     var detail by remember { mutableStateOf(Detail(media)) }
     var loading by remember { mutableStateOf(true) }
     var episode by remember { mutableStateOf<Episode?>(null) }
@@ -100,17 +106,35 @@ fun DetailScreen(repo: Repo, media: Media, nav: Nav) {
                     items(list.size) { i ->
                         val s = list[i]
                         val url = s.url
-                        if (url != null) {
+                        if (url != null || s.isTorrent) {
                             Tv(
                                 {
+                                    if (torrentLoading) return@Tv
                                     val key = episode?.id ?: m.id
                                     val title = if (episode != null) "${m.name} · T${episode!!.season}E${episode!!.number}" else m.name
-                                    nav.push(Route.Play(m, key, title, url))
+
+                                    if (s.isTorrent) {
+                                        torrentLoading = true
+                                        torrentError = null
+                                        TorrentEngine.start(context, s) { torrentUrl, error ->
+                                            Handler(Looper.getMainLooper()).post {
+                                                torrentLoading = false
+                                                if (torrentUrl != null) {
+                                                    nav.push(Route.Play(m, key, title, torrentUrl))
+                                                } else {
+                                                    torrentError = error ?: "No se pudo iniciar el torrent"
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        nav.push(Route.Play(m, key, title, url!!))
+                                    }
                                 },
                                 Modifier.fillMaxWidth(), RoundedCornerShape(10.dp),
                             ) {
                                 Text(
-                                    "▶  ${s.title}", fontWeight = FontWeight.SemiBold,
+                                    if (torrentLoading && s.isTorrent) "◌ Preparando torrent…" else "▶  ${s.title}",
+                                    fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.fillMaxWidth().background(C.red).padding(14.dp),
                                 )
                             }
@@ -120,6 +144,12 @@ fun DetailScreen(repo: Repo, media: Media, nav: Nav) {
                                 Text(s.note ?: "", color = C.mute, fontSize = 12.sp)
                             }
                         }
+                    }
+                    if (torrentLoading) {
+                        item { Text("Conectando con el torrent y obteniendo metadatos…", color = C.mute) }
+                    }
+                    torrentError?.let { message ->
+                        item { Text("Error torrent: $message", color = C.mute) }
                     }
                 }
             }

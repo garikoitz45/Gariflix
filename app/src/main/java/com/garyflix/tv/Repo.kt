@@ -435,15 +435,23 @@ class Repo(ctx: Context) {
                     val arr = try { JSONObject(r.body).optJSONArray("streams") } catch (e: Exception) { null }
                         ?: return@async emptyList<StreamOption>()
                     arr.objs().map { s ->
-                        val url = s.str("url")
+                        val rawUrl = s.str("url")
+                        val magnet = rawUrl?.takeIf { it.startsWith("magnet:", true) }
+                        val url = rawUrl?.takeUnless { it.startsWith("magnet:", true) }
+                        val hash = s.str("infoHash")
+                        val trackers = s.optJSONArray("sources")?.let { arr ->
+                            (0 until arr.length()).mapNotNull { i ->
+                                arr.optString(i).takeIf { it.startsWith("tracker:") }?.removePrefix("tracker:")
+                            }
+                        } ?: emptyList()
                         val label = listOfNotNull(s.str("name"), s.str("title")).joinToString(" · ").ifBlank { "Fuente" }
                         val note = when {
-                            url != null -> null
-                            s.str("infoHash") != null -> "Torrent: no compatible en esta versión"
+                            url != null || magnet != null -> null
+                            hash != null -> "Torrent detectado; motor en integración"
                             s.str("externalUrl") != null -> "Enlace externo: no compatible"
                             else -> "No reproducible"
                         }
-                        StreamOption("$label  (${a.name})", url, note)
+                        StreamOption("$label  (${a.name})", url, note, hash, if (s.has("fileIdx") && !s.isNull("fileIdx")) s.optInt("fileIdx") else null, trackers, magnet)
                     }
                 }
             }.awaitAll().flatten()

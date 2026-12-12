@@ -85,6 +85,9 @@ fun PlayerScreen(repo: Repo, r: Route.Play, onClose: () -> Unit) {
             save()
             exo.removeListener(listener)
             exo.release()
+            if (r.url.startsWith("http://127.0.0.1:")) {
+                TorrentEngine.stop()
+            }
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             controller?.show(WindowInsetsCompat.Type.systemBars())
         }
