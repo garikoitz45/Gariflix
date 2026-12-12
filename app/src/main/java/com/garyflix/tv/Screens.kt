@@ -218,7 +218,7 @@ fun AddonsScreen(repo: Repo, nav: Nav) {
 
 @Composable
 fun SettingsScreen(repo: Repo, nav: Nav) {
-    var server by remember(repo.apiBase) { mutableStateOf(repo.apiBase) }
+    var server by remember(repo.apiBaseState) { mutableStateOf(repo.apiBaseState) }
     var saved by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -267,7 +267,7 @@ fun LoginScreen(repo: Repo, onClose: () -> Unit) {
     var email by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
-    var server by remember { mutableStateOf(repo.apiBase) }
+    var server by remember { mutableStateOf(repo.apiBaseState) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
