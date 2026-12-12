@@ -219,7 +219,7 @@ fun AddonsScreen(repo: Repo, nav: Nav) {
 @Composable
 fun SettingsScreen(repo: Repo, nav: Nav) {
     var page by remember { mutableStateOf("Ajustes") }
-    var server by remember(repo.apiBaseState) { mutableStateOf(repo.apiBaseState) }
+    var server by remember { mutableStateOf(repo.apiBaseState) }
     var saved by remember { mutableStateOf(false) }
     var audio by remember { mutableStateOf(repo.getSetting("audio_language", "es-ES")) }
     var engine by remember { mutableStateOf(repo.getSetting("player_engine", "exo")) }
@@ -266,12 +266,13 @@ fun SettingsScreen(repo: Repo, nav: Nav) {
                     Text("Reproductor predeterminado", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text("Selecciona el motor que GARIFLIX utilizará al reproducir.", color = C.dim)
 
-                    listOf(
-                        "exo" to "ExoPlayer (integrado)",
-                        "vlc" to "VLC",
-                        "vmp" to "VMP Player",
-                        "ace" to "Ace Stream"
-                    ).forEach { (id, label) ->
+                    val playerOptions: List<Pair<String, String>> = listOf(
+                        Pair("exo", "ExoPlayer (integrado)"),
+                        Pair("vlc", "VLC"),
+                        Pair("vmp", "VMP Player"),
+                        Pair("ace", "Ace Stream")
+                    )
+                    playerOptions.forEach { (id, label) ->
                         Btn(
                             (if (engine == id) "✓  " else "") + label,
                             primary = engine == id
@@ -292,7 +293,7 @@ fun SettingsScreen(repo: Repo, nav: Nav) {
                     Text("Identificador del paquete Android de VMP Player.", color = C.dim)
                     OutlinedTextField(
                         value = vmpPackage,
-                        onValueChange = { vmpPackage = it },
+                        onValueChange = { value: String -> vmpPackage = value },
                         singleLine = true,
                         label = { Text("Nombre del paquete") },
                         colors = fieldColors(),
@@ -309,7 +310,7 @@ fun SettingsScreen(repo: Repo, nav: Nav) {
                     Text("Dirección del motor Ace Stream.", color = C.dim)
                     OutlinedTextField(
                         value = aceHost,
-                        onValueChange = { aceHost = it },
+                        onValueChange = { value: String -> aceHost = value },
                         singleLine = true,
                         label = { Text("Host del motor") },
                         colors = fieldColors(),
@@ -317,7 +318,7 @@ fun SettingsScreen(repo: Repo, nav: Nav) {
                     )
                     OutlinedTextField(
                         value = acePort,
-                        onValueChange = { acePort = it },
+                        onValueChange = { value: String -> acePort = value },
                         singleLine = true,
                         label = { Text("Puerto") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
