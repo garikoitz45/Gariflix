@@ -237,6 +237,7 @@ private fun RailItem(
     onDoubleClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    var lastClickAt by remember { mutableStateOf(0L) }
     val bg = when {
         selected -> Color(0xCC123A83)
         focused -> Color(0x22FFFFFF)
@@ -254,11 +255,19 @@ private fun RailItem(
             .clip(shape)
             .background(bg)
             .then(if (focused || selected) Modifier.border(2.dp, if (selected) C.red else Color(0x66FFFFFF), shape) else Modifier)
-            .combinedClickable(
+            .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
-                onClick = onClick,
-                onDoubleClick = onDoubleClick,
+                onClick = {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (lastClickAt != 0L && now - lastClickAt <= 500L) {
+                        lastClickAt = 0L
+                        onDoubleClick()
+                    } else {
+                        lastClickAt = now
+                        onClick()
+                    }
+                },
             )
             .padding(vertical = 10.dp, horizontal = 8.dp),
         contentAlignment = Alignment.CenterStart,
