@@ -9,6 +9,7 @@ data class Media(
     val description: String? = null,
     val year: String? = null,
     val directUrl: String? = null,
+    val genres: List<String> = emptyList(),
 )
 
 data class Episode(val id: String, val title: String, val season: Int, val number: Int)

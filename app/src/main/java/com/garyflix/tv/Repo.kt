@@ -91,10 +91,16 @@ class Repo(ctx: Context) {
     private fun mediaJson(m: Media) = JSONObject().put("id", m.id).put("type", m.type).put("name", m.name)
         .put("poster", m.poster).put("background", m.background).put("description", m.description)
         .put("year", m.year).put("directUrl", m.directUrl)
+        .put("genres", JSONArray(m.genres))
 
     private fun mediaFrom(o: JSONObject) = Media(
         o.getString("id"), o.str("type") ?: "movie", o.str("name") ?: o.getString("id"),
         o.str("poster"), o.str("background"), o.str("description"), o.str("year"), o.str("directUrl"),
+        o.optJSONArray("genres")?.let { a ->
+            (0 until a.length()).mapNotNull { i ->
+                a.optString(i).takeIf { it.isNotBlank() }
+            }
+        } ?: emptyList(),
     )
 
     private fun addonJson(a: Addon) = JSONObject().put("id", a.id).put("manifestUrl", a.manifestUrl)
@@ -388,6 +394,11 @@ class Repo(ctx: Context) {
         return Media(
             id, o.str("type") ?: "movie", o.str("name") ?: id, o.str("poster"), o.str("background"),
             o.str("description"), o.str("releaseInfo") ?: o.str("year"),
+            genres = o.optJSONArray("genres")?.let { a ->
+                (0 until a.length()).mapNotNull { i ->
+                    a.optString(i).takeIf { it.isNotBlank() }
+                }
+            } ?: emptyList(),
         )
     }
 
@@ -414,6 +425,7 @@ class Repo(ctx: Context) {
                     type = m.type,
                     poster = it.poster ?: m.poster,
                     year = it.year ?: m.year,
+                    genres = it.genres.ifEmpty { m.genres },
                 )
             } ?: continue
             val eps = (meta.optJSONArray("videos")?.objs() ?: emptyList()).mapNotNull { v ->
