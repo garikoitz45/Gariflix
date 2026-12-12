@@ -125,14 +125,14 @@ private fun Hero(nav: Nav) {
             .heightIn(min = 200.dp)
             .background(
                 Brush.horizontalGradient(
-                    listOf(Color(0xFF070707), Color(0xFF2A0A0C), Color(0x66E31B23)),
+                    listOf(Color(0xFF070707), Color(0xFF07152F), Color(0x662457E6)),
                 ),
             ),
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 18.dp)) {
             Text(
                 "GARYFLIX",
-                color = Color(0xFFEF4444),
+                color = Color(0xFF4D83FF),
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.sp,
                 letterSpacing = 2.sp,

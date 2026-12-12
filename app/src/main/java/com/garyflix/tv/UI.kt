@@ -40,7 +40,7 @@ import coil.compose.AsyncImage
 
 object C {
     val bg = Color(0xFF070707)
-    val red = Color(0xFFE31B23)
+    val red = Color(0xFF2457E6)
     val card = Color(0xFF171717)
     val line = Color(0x1AFFFFFF)
     val dim = Color(0xA6FFFFFF)
