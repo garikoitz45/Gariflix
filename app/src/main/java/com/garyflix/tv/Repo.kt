@@ -40,7 +40,7 @@ class Repo(ctx: Context) {
     private var access: String? = sp.getString("access", null)
     private var refresh: String? = sp.getString("refresh", null)
 
-    var apiBase by mutableStateOf(sp.getString("api", null) ?: BuildConfig.DEFAULT_API)
+    var apiBaseState by mutableStateOf(sp.getString("api", null) ?: BuildConfig.DEFAULT_API)
         private set
     var user by mutableStateOf(readUser())
         private set
@@ -121,7 +121,7 @@ class Repo(ctx: Context) {
     fun setApiBase(v: String) {
         var s = v.trim().trimEnd('/')
         if (s.isNotEmpty() && !s.startsWith("http://") && !s.startsWith("https://")) s = "http://$s"
-        apiBase = s
+        apiBaseState = s
         sp.edit().putString("api", s).apply()
     }
 
@@ -149,16 +149,16 @@ class Repo(ctx: Context) {
 
     /** Llamada autenticada con renovación automática del token. */
     private fun authed(method: String, path: String, body: JSONObject? = null): Resp {
-        if (apiBase.isBlank() || access == null) return Resp(0, "sin sesión")
-        var r = Net.call(method, apiBase + path, body, access)
+        if (apiBaseState.isBlank() || access == null) return Resp(0, "sin sesión")
+        var r = Net.call(method, apiBaseState + path, body, access)
         if (r.code == 401 && refresh != null) {
-            val rr = Net.call("POST", "$apiBase/auth/refresh", JSONObject().put("refreshToken", refresh))
+            val rr = Net.call("POST", "$apiBaseState/auth/refresh", JSONObject().put("refreshToken", refresh))
             if (rr.ok) {
                 val na = try { JSONObject(rr.body).optString("accessToken") } catch (e: Exception) { "" }
                 if (na.isNotBlank()) {
                     access = na
                     sp.edit().putString("access", na).apply()
-                    r = Net.call(method, apiBase + path, body, access)
+                    r = Net.call(method, apiBaseState + path, body, access)
                 }
             } else if (rr.code == 401) {
                 clearSession()
@@ -170,13 +170,13 @@ class Repo(ctx: Context) {
     /** Devuelve un mensaje de error o null si todo fue bien. */
     suspend fun auth(register: Boolean, email: String, password: String, name: String): String? =
         withContext(Dispatchers.IO) {
-            if (apiBase.isBlank()) return@withContext "Escribe la URL del servidor"
+            if (apiBaseState.isBlank()) return@withContext "Escribe la URL del servidor"
             if (email.isBlank() || password.isBlank()) return@withContext "Rellena email y contraseña"
             if (register && password.length < 8) return@withContext "La contraseña debe tener 8 caracteres o más"
             if (register && name.trim().length < 2) return@withContext "Escribe un nombre (mínimo 2 letras)"
             val body = JSONObject().put("email", email.trim()).put("password", password)
             if (register) body.put("displayName", name.trim())
-            val r = Net.call("POST", apiBase + if (register) "/auth/register" else "/auth/login", body)
+            val r = Net.call("POST", apiBaseState + if (register) "/auth/register" else "/auth/login", body)
             if (!r.ok) return@withContext errorOf(r, "Error")
             try {
                 val j = JSONObject(r.body)
