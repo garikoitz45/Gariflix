@@ -117,8 +117,15 @@ fun App(repo: Repo) {
                         Box(Modifier.weight(1f).fillMaxHeight()) {
                             when (nav.tab) {
                                 0 -> HomeScreen(repo, nav)
-                                1 -> LibraryScreen(repo, nav)
-                                2 -> AddonsScreen(repo, nav)
+                                1 -> CatalogSectionScreen(repo, nav, "movie")
+                                2 -> CatalogSectionScreen(repo, nav, "series")
+                                3 -> CatalogSectionScreen(repo, nav, "anime")
+                                4 -> CatalogSectionScreen(repo, nav, "tv")
+                                5 -> SearchSectionScreen(repo, nav)
+                                6 -> LibraryScreen(repo, nav)
+                                7 -> AddonsScreen(repo, nav)
+                                8 -> WebSectionScreen()
+                                9 -> ProfileSectionScreen(repo, nav)
                                 else -> SettingsScreen(repo, nav)
                             }
                         }
@@ -138,30 +145,29 @@ fun App(repo: Repo) {
 @Composable
 fun SideRail(repo: Repo, nav: Nav, onHideMenu: () -> Unit) {
     var railFocused by remember { mutableStateOf(false) }
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(true) }
 
-    LaunchedEffect(railFocused) {
-        if (railFocused) {
-            expanded = true
-        } else {
-            delay(2200)
-            if (!railFocused) expanded = false
-        }
-    }
+
 
     val tabs = listOf(
         "⌂" to "Inicio",
+        "▣" to "Películas",
+        "▤" to "Series",
+        "✦" to "Anime",
+        "▣" to "TV",
+        "⌕" to "Buscar",
         "★" to "Biblioteca",
-        "＋" to "Addons",
-        "⚙" to "Ajustes",
+        "＋" to "Fuentes",
+        "◎" to "Web",
+        "♙" to "Perfil",
     )
 
     Column(
         Modifier
             .fillMaxHeight()
-            .width(if (expanded) 148.dp else 56.dp)
+            .width(204.dp)
             .animateContentSize(animationSpec = tween(220))
-            .background(Color(0xF00A0A0A))
+            .background(Color(0xFF080B12))
             .border(width = 1.dp, color = C.line, shape = RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp))
             .onFocusChanged { railFocused = it.hasFocus || it.isFocused }
             .padding(vertical = 10.dp, horizontal = 6.dp),
@@ -193,27 +199,26 @@ fun SideRail(repo: Repo, nav: Nav, onHideMenu: () -> Unit) {
             Spacer(Modifier.height(4.dp))
         }
 
+        RailItem(
+            icon = "⚙",
+            label = "Ajustes",
+            selected = nav.tab == 10,
+            expanded = true,
+            onClick = { nav.tab = 10 },
+            onFocused = {},
+            onDoubleClick = onHideMenu,
+        )
+
         Spacer(Modifier.weight(1f))
 
-        val u = repo.user
-        if (u != null) {
-            RailItem(
-                icon = "👤",
-                label = u.displayName.take(10),
-                selected = nav.tab == 3,
-                expanded = expanded,
-                onClick = { nav.tab = 3 },
-                onFocused = { railFocused = true },
-                onDoubleClick = onHideMenu,
-            )
-        } else {
+        if (repo.user == null) {
             RailItem(
                 icon = "↪",
-                label = "Entrar",
+                label = "Iniciar sesión",
                 selected = false,
-                expanded = expanded,
+                expanded = true,
                 onClick = { nav.push(Route.Login) },
-                onFocused = { railFocused = true },
+                onFocused = {},
                 onDoubleClick = onHideMenu,
             )
         }
@@ -233,7 +238,7 @@ private fun RailItem(
 ) {
     var focused by remember { mutableStateOf(false) }
     val bg = when {
-        selected -> Color(0x33E31B23)
+        selected -> Color(0xCC123A83)
         focused -> Color(0x22FFFFFF)
         else -> Color.Transparent
     }
