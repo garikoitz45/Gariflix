@@ -222,6 +222,10 @@ fun SettingsScreen(repo: Repo, nav: Nav) {
     var server by remember(repo.apiBaseState) { mutableStateOf(repo.apiBaseState) }
     var saved by remember { mutableStateOf(false) }
     var audio by remember { mutableStateOf(repo.getSetting("audio_language", "es-ES")) }
+    var engine by remember { mutableStateOf(repo.getSetting("player_engine", "exo")) }
+    var vmpPackage by remember { mutableStateOf(repo.getSetting("vmp_package", "")) }
+    var aceHost by remember { mutableStateOf(repo.getSetting("acestream_host", "127.0.0.1")) }
+    var acePort by remember { mutableStateOf(repo.getSetting("acestream_port", "6878")) }
     val scope = rememberCoroutineScope()
 
     LazyColumn(
@@ -260,16 +264,87 @@ fun SettingsScreen(repo: Repo, nav: Nav) {
             "Reproducción" -> {
                 sec {
                     Text("Reproductor predeterminado", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("ExoPlayer (integrado)", color = C.red)
-                    Text("VLC, VMP Player y Ace Stream todavía no están integrados en esta versión.", color = C.dim)
+                    Text("Selecciona el motor que GARIFLIX utilizará al reproducir.", color = C.dim)
+
+                    listOf(
+                        "exo" to "ExoPlayer (integrado)",
+                        "vlc" to "VLC",
+                        "vmp" to "VMP Player",
+                        "ace" to "Ace Stream"
+                    ).forEach { (id, label) ->
+                        Btn(
+                            (if (engine == id) "✓  " else "") + label,
+                            primary = engine == id
+                        ) {
+                            engine = id
+                            repo.saveSetting("player_engine", id)
+                        }
+                    }
+                    Text(
+                        "La selección se guarda automáticamente. Los reproductores externos deben estar instalados.",
+                        color = C.mute,
+                        fontSize = 12.sp
+                    )
                 }
+
                 sec {
-                    Text("Reproducción externa", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("La selección de reproductores externos estará disponible cuando se integren sus aplicaciones y lanzadores.", color = C.dim)
+                    Text("VMP Player", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Identificador del paquete Android de VMP Player.", color = C.dim)
+                    OutlinedTextField(
+                        value = vmpPackage,
+                        onValueChange = { vmpPackage = it },
+                        singleLine = true,
+                        label = { Text("Nombre del paquete") },
+                        colors = fieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Btn("Guardar paquete") {
+                        vmpPackage = vmpPackage.trim()
+                        repo.saveSetting("vmp_package", vmpPackage)
+                    }
                 }
+
+                sec {
+                    Text("Configuración Ace Stream", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Dirección del motor Ace Stream.", color = C.dim)
+                    OutlinedTextField(
+                        value = aceHost,
+                        onValueChange = { aceHost = it },
+                        singleLine = true,
+                        label = { Text("Host del motor") },
+                        colors = fieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = acePort,
+                        onValueChange = { acePort = it },
+                        singleLine = true,
+                        label = { Text("Puerto") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = fieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Btn("Guardar configuración") {
+                        val port = acePort.toIntOrNull()
+                        if (port != null && port in 1..65535 && aceHost.isNotBlank()) {
+                            aceHost = aceHost.trim()
+                            repo.saveSetting("acestream_host", aceHost)
+                            repo.saveSetting("acestream_port", port.toString())
+                        }
+                    }
+                    Text(
+                        "Estos datos se guardan para configurar el motor. Guardarlos no significa que exista una conexión activa.",
+                        color = C.mute,
+                        fontSize = 12.sp
+                    )
+                }
+
                 sec {
                     Text("Torrents", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Los enlaces magnet requieren un motor torrent compatible. Todavía no están disponibles.", color = C.dim)
+                    Text(
+                        "La reproducción torrent local continúa utilizando el motor integrado disponible en GARIFLIX.",
+                        color = C.dim
+                    )
                 }
             }
             "Audio y subtítulos" -> {

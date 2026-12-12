@@ -1,6 +1,9 @@
 package com.garyflix.tv
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import android.content.pm.ActivityInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -37,6 +40,15 @@ fun PlayerScreen(repo: Repo, r: Route.Play, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val activity = ctx as? Activity
     var error by remember { mutableStateOf<String?>(null) }
+    val selectedEngine = remember { repo.getSetting("player_engine", "exo") }
+    val externalPackage = remember {
+        when (selectedEngine) {
+            "vlc" -> "org.videolan.vlc"
+            "ace" -> "org.acestream.media"
+            "vmp" -> repo.getSetting("vmp_package", "").trim()
+            else -> ""
+        }
+    }
 
     val exo = remember {
         ExoPlayer.Builder(ctx).build().apply {
@@ -55,12 +67,37 @@ fun PlayerScreen(repo: Repo, r: Route.Play, onClose: () -> Unit) {
             setMediaItem(MediaItem.fromUri(r.url))
             val resume = repo.positionFor(r.key)
             if (resume > 5) seekTo(resume * 1000L)
-            playWhenReady = true
+            playWhenReady = selectedEngine == "exo"
             prepare()
         }
     }
 
+    LaunchedEffect(r.url, selectedEngine) {
+        if (selectedEngine != "exo") {
+            if (externalPackage.isBlank()) {
+                error = "Configura el paquete de VMP Player en Ajustes."
+            } else {
+                try {
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(Uri.parse(r.url), "video/*")
+                        setPackage(externalPackage)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    if (intent.resolveActivity(ctx.packageManager) == null) {
+                        error = "No se encuentra el reproductor seleccionado: $externalPackage"
+                    } else {
+                        ctx.startActivity(intent)
+                        onClose()
+                    }
+                } catch (e: Exception) {
+                    error = "No se pudo abrir el reproductor: ${e.message ?: "error desconocido"}"
+                }
+            }
+        }
+    }
+
     fun save() {
+        if (selectedEngine != "exo") return
         val d = exo.duration
         if (d > 0 && d != MediaC.TIME_UNSET) {
             repo.saveProgress(
