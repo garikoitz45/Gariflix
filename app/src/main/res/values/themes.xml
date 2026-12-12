@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Gariflix" parent="Theme.AppCompat.NoActionBar">
+    <style name="Theme.Gariflix" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:statusBarColor">#0C0B0A</item>
         <item name="android:navigationBarColor">#0C0B0A</item>
         <item name="android:windowBackground">#0C0B0A</item>
-        <item name="colorAccent">#D4272D</item>
+        <item name="android:colorAccent">#D4272D</item>
     </style>
 </resources>
