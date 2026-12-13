@@ -50,25 +50,31 @@ fun PlayerScreen(repo: Repo, r: Route.Play, onClose: () -> Unit) {
         }
     }
 
-    val exo = remember {
-        ExoPlayer.Builder(ctx).build().apply {
-            // Audio order: Spain Spanish, Latin American Spanish, generic Spanish.
-            // English is not an automatic fallback; Media3 keeps the source default
-            // when none of the preferred Spanish tracks is available.
-            val audioOrder = when (repo.getSetting("audio_language", "es-ES")) {
-                "es-419" -> arrayOf("es-419", "es-ES", "es")
-                else -> arrayOf("es-ES", "es-419", "es")
+    // Only create the internal player when it is the selected engine.
+    // External engines must not initialize a hidden ExoPlayer instance.
+    val exo = remember(selectedEngine, r.url, r.key) {
+        if (selectedEngine != "exo") {
+            null
+        } else {
+            ExoPlayer.Builder(ctx).build().apply {
+                // Audio order: Spain Spanish, Latin American Spanish, generic Spanish.
+                // English is not an automatic fallback; Media3 keeps the source default
+                // when none of the preferred Spanish tracks is available.
+                val audioOrder = when (repo.getSetting("audio_language", "es-ES")) {
+                    "es-419" -> arrayOf("es-419", "es-ES", "es")
+                    else -> arrayOf("es-ES", "es-419", "es")
+                }
+                val languages = if (r.media.type.equals("anime", true))
+                    audioOrder + "en" else audioOrder
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setPreferredAudioLanguages(*languages)
+                    .build()
+                setMediaItem(MediaItem.fromUri(r.url))
+                val resume = repo.positionFor(r.key)
+                if (resume > 5) seekTo(resume * 1000L)
+                playWhenReady = true
+                prepare()
             }
-            val languages = if (r.media.type.equals("anime", true))
-                audioOrder + "en" else audioOrder
-            trackSelectionParameters = trackSelectionParameters.buildUpon()
-                .setPreferredAudioLanguages(*languages)
-                .build()
-            setMediaItem(MediaItem.fromUri(r.url))
-            val resume = repo.positionFor(r.key)
-            if (resume > 5) seekTo(resume * 1000L)
-            playWhenReady = selectedEngine == "exo"
-            prepare()
         }
     }
 
@@ -97,31 +103,31 @@ fun PlayerScreen(repo: Repo, r: Route.Play, onClose: () -> Unit) {
     }
 
     fun save() {
-        if (selectedEngine != "exo") return
-        val d = exo.duration
+        val player = exo ?: return
+        val d = player.duration
         if (d > 0 && d != MediaC.TIME_UNSET) {
             repo.saveProgress(
                 r.key, r.media.type, r.title, r.media.poster, r.url,
-                (exo.currentPosition / 1000).toInt(), (d / 1000).toInt(),
+                (player.currentPosition / 1000).toInt(), (d / 1000).toInt(),
             )
         }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(exo, r.url) {
         val listener = object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) {
                 error = e.message ?: "Error de reproducción"
             }
         }
-        exo.addListener(listener)
+        exo?.addListener(listener)
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         val controller = activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
         controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller?.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
             save()
-            exo.removeListener(listener)
-            exo.release()
+            exo?.removeListener(listener)
+            exo?.release()
             if (r.url.startsWith("http://127.0.0.1:")) {
                 TorrentEngine.stop()
             }
@@ -130,26 +136,30 @@ fun PlayerScreen(repo: Repo, r: Route.Play, onClose: () -> Unit) {
         }
     }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(15_000)
-            save()
+    LaunchedEffect(exo) {
+        if (exo != null) {
+            while (true) {
+                delay(15_000)
+                save()
+            }
         }
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        AndroidView(
-            factory = { c ->
-                PlayerView(c).apply {
-                    player = exo
-                    useController = true
-                    keepScreenOn = true
-                    isFocusable = true
-                    requestFocus()
-                }
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
+        if (exo != null) {
+            AndroidView(
+                factory = { c ->
+                    PlayerView(c).apply {
+                        player = exo
+                        useController = true
+                        keepScreenOn = true
+                        isFocusable = true
+                        requestFocus()
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         Box(Modifier.align(Alignment.TopStart).padding(12.dp)) {
             Tv(onClose, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) {
                 Text("✕", modifier = Modifier.background(Color(0x99000000)).padding(horizontal = 14.dp, vertical = 8.dp))
