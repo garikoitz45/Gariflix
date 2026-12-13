@@ -45,6 +45,7 @@ data class StreamOption(
     val fileIdx: Int? = null,
     val trackers: List<String> = emptyList(),
     val magnet: String? = null,
+    val externalUrl: String? = null,
 ) {
     val isTorrent: Boolean
         get() = !infoHash.isNullOrBlank() || magnet?.startsWith("magnet:", true) == true
