@@ -457,13 +457,14 @@ class Repo(ctx: Context) {
                             }
                         } ?: emptyList()
                         val label = listOfNotNull(s.str("name"), s.str("title")).joinToString(" · ").ifBlank { "Fuente" }
+                        val externalUrl = s.str("externalUrl")
                         val note = when {
                             url != null || magnet != null -> null
-                            hash != null -> "Torrent detectado; motor en integración"
-                            s.str("externalUrl") != null -> "Enlace externo: no compatible"
-                            else -> "No reproducible"
+                            hash != null -> "Fuente torrent"
+                            externalUrl != null -> "Enlace externo: se abrirá fuera del reproductor"
+                            else -> "Esta fuente no incluye una URL reproducible"
                         }
-                        StreamOption("$label  (${a.name})", url, note, hash, if (s.has("fileIdx") && !s.isNull("fileIdx")) s.optInt("fileIdx") else null, trackers, magnet)
+                        StreamOption("$label  (${a.name})", url, note, hash, if (s.has("fileIdx") && !s.isNull("fileIdx")) s.optInt("fileIdx") else null, trackers, magnet, externalUrl)
                     }
                 }
             }.awaitAll().flatten()
