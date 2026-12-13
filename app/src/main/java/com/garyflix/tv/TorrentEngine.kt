@@ -173,11 +173,25 @@ object TorrentEngine {
         val file = activeFile ?: throw IllegalStateException("No hay vídeo seleccionado")
         val handle = activeHandle ?: throw IllegalStateException("Torrent no disponible")
         val size = activeSize
-        val range = Regex("bytes=(\\d*)-(\\d*)").find(rangeHeader.orEmpty())
+        val range = Regex("bytes=(\\d*)-(\\d*)", RegexOption.IGNORE_CASE)
+            .matchEntire(rangeHeader.orEmpty())
 
-        val start = range?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-        val requestedEnd = range?.groupValues?.get(2)?.toLongOrNull()
-        if (start >= size || start < 0) {
+        val rawStart = range?.groupValues?.get(1).orEmpty()
+        val rawEnd = range?.groupValues?.get(2).orEmpty()
+        val suffixLength = if (rawStart.isEmpty() && rawEnd.isNotEmpty()) rawEnd.toLongOrNull() else null
+        val start = when {
+            range == null -> 0L
+            suffixLength != null && suffixLength > 0 -> (size - suffixLength).coerceAtLeast(0L)
+            rawStart.isNotEmpty() -> rawStart.toLongOrNull() ?: size
+            else -> size
+        }
+        val requestedEnd = when {
+            range == null -> null
+            rawStart.isEmpty() -> size - 1
+            rawEnd.isNotEmpty() -> rawEnd.toLongOrNull()
+            else -> null
+        }
+        if (rangeHeader != null && range == null || start >= size || start < 0) {
             client.getOutputStream().write(
                 "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */$size\r\nConnection: close\r\n\r\n"
                     .toByteArray()
