@@ -189,7 +189,7 @@ object TorrentEngine {
         val end = (requestedEnd ?: (size - 1)).coerceAtMost(size - 1)
         if (end < start) {
             client.getOutputStream().write(
-                "HTTP/1.1 416 Range Not Satisfiable\\r\\nContent-Range: bytes */$size\\r\\nConnection: close\\r\\n\\r\\n".toByteArray()
+                "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */$size\r\nConnection: close\r\n\r\n".toByteArray()
             )
             client.close()
             return
