@@ -28,6 +28,40 @@ private fun <T> SnapshotStateList<T>.setTo(items: List<T>) {
 
 private fun JSONArray.objs(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
 
+private fun JSONArray.stringValues(): List<String> =
+    (0 until length()).mapNotNull { index ->
+        optString(index).takeIf { it.isNotBlank() && it != "null" }
+    }
+
+private fun supportsStreams(manifest: JSONObject, type: String): Boolean {
+    val manifestTypes = manifest.optJSONArray("types")?.stringValues().orEmpty()
+    val catalogTypes = manifest.optJSONArray("catalogs")?.objs()
+        ?.mapNotNull { it.str("type") }
+        .orEmpty()
+    val addonTypes = manifestTypes.ifEmpty { catalogTypes }
+
+    if (addonTypes.isNotEmpty() && addonTypes.none { it.equals(type, ignoreCase = true) }) {
+        return false
+    }
+
+    val resources = manifest.optJSONArray("resources") ?: return true
+    val streamResourceTypes = (0 until resources.length()).mapNotNull { index ->
+        when (val resource = resources.opt(index)) {
+            is String -> if (resource == "stream") emptyList<String>() else null
+            is JSONObject -> if (resource.str("name") == "stream")
+                resource.optJSONArray("types")?.stringValues().orEmpty()
+            else null
+            else -> null
+        }
+    }
+
+    if (streamResourceTypes.isEmpty()) return false
+    return streamResourceTypes.any { resourceTypes ->
+        val supportedTypes = resourceTypes.ifEmpty { addonTypes }
+        supportedTypes.isEmpty() || supportedTypes.any { it.equals(type, ignoreCase = true) }
+    }
+}
+
 /**
  * Datos de la app: sesión, biblioteca, progreso y complementos.
  * Todo se guarda en local (funciona sin cuenta) y, si hay sesión, se sincroniza con la API.
@@ -442,6 +476,8 @@ class Repo(ctx: Context) {
         return coroutineScope {
             addons.toList().map { a ->
                 async(Dispatchers.IO) {
+                    val manifest = manifestOf(a) ?: return@async emptyList<StreamOption>()
+                    if (!supportsStreams(manifest, type)) return@async emptyList<StreamOption>()
                     val r = Net.call("GET", "${a.base}/stream/${Uri.encode(type)}/${Uri.encode(id, ":")}.json")
                     if (!r.ok) return@async emptyList<StreamOption>()
                     val arr = try { JSONObject(r.body).optJSONArray("streams") } catch (e: Exception) { null }
