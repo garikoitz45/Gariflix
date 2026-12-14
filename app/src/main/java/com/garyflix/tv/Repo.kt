@@ -21,6 +21,24 @@ import java.util.concurrent.ConcurrentHashMap
 
 fun JSONObject.str(k: String): String? = if (isNull(k)) null else optString(k).ifBlank { null }
 
+private val unavailableStreamMessages = listOf(
+    "unavailable",
+    "match not found",
+    "has ended",
+    "no streams currently available",
+    "free player made for this add-on",
+    "no hay fuentes disponibles",
+    "no hay streams disponibles",
+    "partido no encontrado",
+)
+
+private fun JSONObject.isUnavailableStream(): Boolean {
+    val text = listOfNotNull(str("name"), str("title"), str("description"))
+        .joinToString(" ")
+        .lowercase()
+    return unavailableStreamMessages.any(text::contains)
+}
+
 private fun <T> SnapshotStateList<T>.setTo(items: List<T>) {
     clear()
     addAll(items)
@@ -482,7 +500,8 @@ class Repo(ctx: Context) {
                     if (!r.ok) return@async emptyList<StreamOption>()
                     val arr = try { JSONObject(r.body).optJSONArray("streams") } catch (e: Exception) { null }
                         ?: return@async emptyList<StreamOption>()
-                    arr.objs().map { s ->
+                    arr.objs().mapNotNull { s ->
+                        if (s.isUnavailableStream()) return@mapNotNull null
                         val rawUrl = s.str("url")
                         val magnet = rawUrl?.takeIf { it.startsWith("magnet:", true) }
                         val url = rawUrl?.takeUnless { it.startsWith("magnet:", true) }
@@ -500,7 +519,8 @@ class Repo(ctx: Context) {
                             externalUrl != null -> "Enlace externo: se abrirá fuera del reproductor"
                             else -> "Esta fuente no incluye una URL reproducible"
                         }
-                        StreamOption("$label  (${a.name})", url, note, hash, if (s.has("fileIdx") && !s.isNull("fileIdx")) s.optInt("fileIdx") else null, trackers, magnet, externalUrl)
+                        val stream = StreamOption("$label  (${a.name})", url, note, hash, if (s.has("fileIdx") && !s.isNull("fileIdx")) s.optInt("fileIdx") else null, trackers, magnet, externalUrl)
+                        stream.takeIf { it.url != null || it.isTorrent || it.externalUrl != null }
                     }
                 }
             }.awaitAll().flatten()
