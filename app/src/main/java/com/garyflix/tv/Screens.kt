@@ -269,6 +269,7 @@ fun SettingsScreen(repo: Repo, nav: Nav) {
                     val playerOptions: List<Pair<String, String>> = listOf(
                         Pair("exo", "ExoPlayer (integrado)"),
                         Pair("vlc", "VLC"),
+                        Pair("mpv", "mpv-android"),
                         Pair("vmp", "VMP Player"),
                         Pair("ace", "Ace Stream")
                     )

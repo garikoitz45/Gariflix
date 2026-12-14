@@ -44,6 +44,7 @@ fun PlayerScreen(repo: Repo, r: Route.Play, onClose: () -> Unit) {
     val externalPackage = remember {
         when (selectedEngine) {
             "vlc" -> "org.videolan.vlc"
+            "mpv" -> "is.xyz.mpv"
             "ace" -> "org.acestream.media"
             "vmp" -> repo.getSetting("vmp_package", "").trim()
             else -> ""

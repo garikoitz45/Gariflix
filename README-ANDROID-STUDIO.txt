@@ -10,6 +10,7 @@ Cambios realizados en esta revisión:
 - Se activa Jetpack Compose y se añaden sus dependencias requeridas por el código existente.
 - Se añade OkHttp, utilizado por la capa de red.
 - Se define BuildConfig.DEFAULT_API como cadena vacía para que el servidor se configure desde Ajustes.
+- Se añade mpv-android como reproductor externo seleccionable usando el paquete is.xyz.mpv.
 - El manifiesto inicia explícitamente com.garyflix.tv.MainActivity, que es la aplicación Compose real.
 - Se añade categoría LEANBACK_LAUNCHER y banner para Android TV.
 - Se elimina la Activity de demostración antigua que reproducía vídeos de muestra.
@@ -18,6 +19,6 @@ Cambios realizados en esta revisión:
 
 Estado y límites:
 - ExoPlayer/Media3 sigue siendo el reproductor interno predeterminado.
+- VLC, mpv-android, VMP Player y Ace Stream se pueden seleccionar como reproductores externos; la aplicación elegida debe estar instalada.
 - La preferencia de audio existente prioriza es-ES, es-419 y es; no se fuerza inglés como alternativa.
-- VLC, VMP y Ace Stream todavía NO están integrados como selectores funcionales en esta revisión.
 - La compilación no se pudo ejecutar en este entorno porque no hay acceso de red para descargar Gradle desde services.gradle.org. Por tanto, este ZIP requiere sincronización y compilación en Android Studio antes de considerarse verificado.
