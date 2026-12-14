@@ -246,7 +246,6 @@ fun DetailScreen(repo: Repo, media: Media, nav: Nav) {
             }
         }
     }
-}
 
 @Composable
 private fun ColumnScope.StreamChoices(
