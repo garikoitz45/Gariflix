@@ -29,6 +29,9 @@ object TorrentEngine {
     ) {
         thread(name = "Gariflix-Torrent-Start") {
             try {
+                // Solo puede existir una sesión torrent activa: al cambiar de capítulo
+                // se cierra la anterior antes de iniciar la fuente seleccionada.
+                stop()
                 val magnet = stream.magnetUri
                     ?: throw IllegalArgumentException("La fuente no contiene un magnet válido")
                 val hash = stream.infoHash
