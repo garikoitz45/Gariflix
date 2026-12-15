@@ -32,6 +32,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
 
@@ -57,7 +60,14 @@ fun PlayerScreen(repo: Repo, r: Route.Play, onClose: () -> Unit) {
         if (selectedEngine != "exo") {
             null
         } else {
-            ExoPlayer.Builder(ctx).build().apply {
+            val httpFactory = DefaultHttpDataSource.Factory()
+                .setConnectTimeoutMs(30_000)
+                .setReadTimeoutMs(60_000)
+                .setAllowCrossProtocolRedirects(true)
+            val dataSourceFactory = DefaultDataSource.Factory(ctx, httpFactory)
+            ExoPlayer.Builder(ctx)
+                .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+                .build().apply {
                 // Audio order: Spain Spanish, Latin American Spanish, generic Spanish.
                 // English is not an automatic fallback; Media3 keeps the source default
                 // when none of the preferred Spanish tracks is available.
@@ -117,7 +127,7 @@ fun PlayerScreen(repo: Repo, r: Route.Play, onClose: () -> Unit) {
     DisposableEffect(exo, r.url) {
         val listener = object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) {
-                error = e.message ?: "Error de reproducción"
+                error = buildString {\n                    append(e.errorCodeName)\n                    append(": ")\n                    append(e.message ?: e.cause?.message ?: "Error de reproducción")\n                    e.cause?.message?.takeIf { it.isNotBlank() && it != e.message }?.let { append("\\n").append(it) }\n                }
             }
         }
         exo?.addListener(listener)
