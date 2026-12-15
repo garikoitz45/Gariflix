@@ -7,9 +7,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.ComponentActivity
 
-class PlayerDebugActivity : AppCompatActivity() {
+class PlayerDebugActivity : ComponentActivity() {
 
     private lateinit var webView: WebView
 
