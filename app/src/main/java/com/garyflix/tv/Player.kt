@@ -90,6 +90,11 @@ fun PlayerScreen(repo: Repo, r: Route.Play, onClose: () -> Unit) {
     }
 
     LaunchedEffect(r.url, selectedEngine) {
+        Toast.makeText(
+            ctx,
+            "Engine=$selectedEngine | URL='${r.url}'",
+            Toast.LENGTH_LONG
+        ).show()
         if (selectedEngine != "exo") {
             if (externalPackage.isBlank()) {
                 error = "Configura el paquete de VMP Player en Ajustes."
@@ -104,7 +109,6 @@ fun PlayerScreen(repo: Repo, r: Route.Play, onClose: () -> Unit) {
                         error = "No se encuentra el reproductor seleccionado: $externalPackage"
                     } else {
                         ctx.startActivity(intent)
-                        onClose()
                     }
                 } catch (e: Exception) {
                     error = "No se pudo abrir el reproductor: ${e.message ?: "error desconocido"}"

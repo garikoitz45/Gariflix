@@ -43,6 +43,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,11 +66,84 @@ sealed interface Route {
     data object Login : Route
 }
 
-class Nav {
-    val stack = mutableStateListOf<Route>()
-    var tab by mutableStateOf(0)
+class Nav(initialStack: List<Route> = emptyList(), initialTab: Int = 0) {
+    val stack = mutableStateListOf<Route>().apply { addAll(initialStack) }
+    var tab by mutableStateOf(initialTab)
     fun push(r: Route) { stack.add(r) }
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+
+    companion object {
+        private fun encodeMedia(m: Media): List<Any?> = listOf(
+            m.id,
+            m.type,
+            m.name,
+            m.poster,
+            m.background,
+            m.description,
+            m.year,
+            m.directUrl,
+            ArrayList(m.genres),
+        )
+
+        @Suppress("UNCHECKED_CAST")
+        private fun decodeMedia(raw: List<Any?>): Media? {
+            val id = raw.getOrNull(0) as? String ?: return null
+            val type = raw.getOrNull(1) as? String ?: return null
+            val name = raw.getOrNull(2) as? String ?: return null
+            return Media(
+                id = id,
+                type = type,
+                name = name,
+                poster = raw.getOrNull(3) as? String,
+                background = raw.getOrNull(4) as? String,
+                description = raw.getOrNull(5) as? String,
+                year = raw.getOrNull(6) as? String,
+                directUrl = raw.getOrNull(7) as? String,
+                genres = (raw.getOrNull(8) as? List<String>) ?: emptyList(),
+            )
+        }
+
+        private fun encodeRoute(r: Route): List<Any?> = when (r) {
+            is Route.Detail -> listOf("detail", encodeMedia(r.media))
+            is Route.Play -> listOf("play", encodeMedia(r.media), r.key, r.title, r.url)
+            Route.Login -> listOf("login")
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        private fun decodeRoute(item: Any?): Route? {
+            val parts = item as? List<Any?> ?: return null
+            return when (parts.getOrNull(0) as? String) {
+                "detail" -> {
+                    val m = decodeMedia((parts.getOrNull(1) as? List<Any?>) ?: return null) ?: return null
+                    Route.Detail(m)
+                }
+                "play" -> {
+                    val m = decodeMedia((parts.getOrNull(1) as? List<Any?>) ?: return null) ?: return null
+                    val key = parts.getOrNull(2) as? String ?: return null
+                    val title = parts.getOrNull(3) as? String ?: return null
+                    val url = parts.getOrNull(4) as? String ?: return null
+                    Route.Play(m, key, title, url)
+                }
+                "login" -> Route.Login
+                else -> null
+            }
+        }
+
+        val Saver = listSaver<Nav, Any>(
+            save = { nav ->
+                val encodedStack = ArrayList<Any>().apply {
+                    for (route in nav.stack) add(encodeRoute(route))
+                }
+                listOf(nav.tab, encodedStack)
+            },
+            restore = { saved ->
+                val restoredTab = (saved.getOrNull(0) as? Int) ?: 0
+                val rawStack = saved.getOrNull(1) as? List<*>
+                val restoredStack = rawStack?.mapNotNull(::decodeRoute) ?: emptyList()
+                Nav(restoredStack, restoredTab)
+            }
+        )
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -81,7 +156,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun App(repo: Repo) {
-    val nav = remember { Nav() }
+    val nav = rememberSaveable(saver = Nav.Saver) { Nav() }
     var menuHidden by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { repo.sync() }
     BackHandler(enabled = nav.stack.isNotEmpty()) { nav.pop() }
