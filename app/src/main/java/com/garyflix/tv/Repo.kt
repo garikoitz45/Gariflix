@@ -483,24 +483,41 @@ class Repo(ctx: Context) {
                     val arr = try { JSONObject(r.body).optJSONArray("streams") } catch (e: Exception) { null }
                         ?: return@async emptyList<StreamOption>()
                     arr.objs().map { s ->
-                        val rawUrl = s.str("url")
+                        // Peerflix y otros addons Stremio pueden entregar el torrent
+                        // como infoHash + sources, o como un magnet dentro de url.
+                        val rawUrl = s.str("url") ?: s.str("magnet")
                         val magnet = rawUrl?.takeIf { it.startsWith("magnet:", true) }
                         val url = rawUrl?.takeUnless { it.startsWith("magnet:", true) }
-                        val hash = s.str("infoHash")
-                        val trackers = s.optJSONArray("sources")?.let { arr ->
-                            (0 until arr.length()).mapNotNull { i ->
-                                arr.optString(i).takeIf { it.startsWith("tracker:") }?.removePrefix("tracker:")
-                            }
+                        val hash = s.str("infoHash")?.trim()
+                            ?.removePrefix("urn:btih:")?.removePrefix("btih:")
+                            ?.takeIf { it.isNotBlank() }
+                        val trackers = s.optJSONArray("sources")?.let { sourceArray ->
+                            (0 until sourceArray.length()).mapNotNull { i ->
+                                val source = sourceArray.optString(i).trim()
+                                when {
+                                    source.startsWith("tracker:", ignoreCase = true) ->
+                                        source.substringAfter(':').takeIf { it.isNotBlank() }
+                                    source.startsWith("udp://", ignoreCase = true) ||
+                                        source.startsWith("http://", ignoreCase = true) ||
+                                        source.startsWith("https://", ignoreCase = true) -> source
+                                    else -> null
+                                }
+                            }.distinct()
                         } ?: emptyList()
-                        val label = listOfNotNull(s.str("name"), s.str("title")).joinToString(" · ").ifBlank { "Fuente" }
+                        val fileIdx = listOf("fileIdx", "file_idx", "mapIdx")
+                            .firstNotNullOfOrNull { key ->
+                                if (s.has(key) && !s.isNull(key)) s.optInt(key).takeIf { it >= 0 } else null
+                            }
+                        val label = listOfNotNull(s.str("name"), s.str("title"), s.str("description"))
+                            .distinct().joinToString(" · ").ifBlank { "Fuente" }
                         val externalUrl = s.str("externalUrl")
                         val note = when {
                             url != null || magnet != null -> null
-                            hash != null -> "Fuente torrent"
+                            hash != null -> null
                             externalUrl != null -> "Enlace externo: se abrirá fuera del reproductor"
                             else -> "Esta fuente no incluye una URL reproducible"
                         }
-                        StreamOption("$label  (${a.name})", url, note, hash, if (s.has("fileIdx") && !s.isNull("fileIdx")) s.optInt("fileIdx") else null, trackers, magnet, externalUrl)
+                        StreamOption("$label  (${a.name})", url, note, hash, fileIdx, trackers, magnet, externalUrl)
                     }
                 }
             }.awaitAll().flatten()
