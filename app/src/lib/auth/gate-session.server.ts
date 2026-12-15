@@ -219,8 +219,6 @@ export function gateIdentitySessions() {
               console.error(`${LOG} no request headers on /get-session`);
               return;
             }
-            // Bearer auth (live-preview popup) already carries a session — leave it alone.
-            if (inbound.get("authorization")) return;
             if (!inbound.get(GATE_IDENTITY_HEADER)) {
               await clearGateMarkerIfPresent(ctx, inbound);
               return;
