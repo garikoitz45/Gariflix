@@ -127,7 +127,14 @@ fun PlayerScreen(repo: Repo, r: Route.Play, onClose: () -> Unit) {
     DisposableEffect(exo, r.url) {
         val listener = object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) {
-                error = buildString {\n                    append(e.errorCodeName)\n                    append(": ")\n                    append(e.message ?: e.cause?.message ?: "Error de reproducción")\n                    e.cause?.message?.takeIf { it.isNotBlank() && it != e.message }?.let { append("\\n").append(it) }\n                }
+                error = buildString {
+                    append(e.errorCodeName)
+                    append(": ")
+                    append(e.message ?: e.cause?.message ?: "Error de reproducción")
+                    e.cause?.message?.takeIf { it.isNotBlank() && it != e.message }?.let {
+                        append("\\n").append(it)
+                    }
+                }
             }
         }
         exo?.addListener(listener)
