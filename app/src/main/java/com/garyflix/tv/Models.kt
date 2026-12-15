@@ -51,16 +51,31 @@ data class StreamOption(
         get() = !infoHash.isNullOrBlank() || magnet?.startsWith("magnet:", true) == true
 
     val magnetUri: String?
-        get() = magnet?.takeIf { it.startsWith("magnet:", true) }
-            ?: infoHash?.takeIf { it.isNotBlank() }?.let { hash ->
-                buildString {
-                    append("magnet:?xt=urn:btih:")
-                    append(hash)
-                    trackers.forEach {
-                        append("&tr=").append(java.net.URLEncoder.encode(it, "UTF-8"))
-                    }
+        get() {
+            val base = magnet?.trim()?.takeIf { it.startsWith("magnet:", true) }
+                ?: infoHash?.trim()?.takeIf { it.isNotBlank() }?.let { hash ->
+                    "magnet:?xt=urn:btih:${hash.removePrefix("urn:btih:").removePrefix("btih:")}"
                 }
+                ?: return null
+
+            val existing = base.substringAfter('?', "")
+            return buildString {
+                append(base)
+                trackers.asSequence()
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
+                    .filter { tracker ->
+                        val encoded = java.net.URLEncoder.encode(tracker, "UTF-8")
+                        !existing.contains("tr=$encoded") &&
+                            !existing.contains("tr=${tracker}")
+                    }
+                    .distinct()
+                    .forEach { tracker ->
+                        append(if (base.contains('?')) '&' else '?')
+                        append("tr=").append(java.net.URLEncoder.encode(tracker, "UTF-8"))
+                    }
             }
+        }
 }
 
 data class Hist(
