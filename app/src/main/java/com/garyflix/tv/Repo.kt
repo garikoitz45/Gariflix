@@ -60,6 +60,24 @@ private fun supportsStreams(manifest: JSONObject, type: String): Boolean {
         supportedTypes.isNullOrEmpty() || supportedTypes.any { it.equals(type, ignoreCase = true) }
     }
 }
+private fun streamRequestId(manifest: JSONObject, type: String, id: String, aliases: Map<String, String>): String? {
+    val resources = manifest.optJSONArray("resources")
+    if (resources == null) return id
+
+    val streamResources = resources.objs().filter { resource ->
+        resource.str("name")?.equals("stream", ignoreCase = true) == true &&
+            (resource.optJSONArray("types")?.stringValues().isNullOrEmpty() ||
+                resource.optJSONArray("types")?.stringValues()?.any { it.equals(type, ignoreCase = true) } == true)
+    }
+    val prefixGroups = streamResources.mapNotNull { it.optJSONArray("idPrefixes")?.stringValues() }
+    val prefixes = if (prefixGroups.isNotEmpty()) prefixGroups.flatten().distinct()
+        else manifest.optJSONArray("idPrefixes")?.stringValues().orEmpty()
+
+    if (prefixes.isEmpty() || prefixes.any { id.startsWith(it) }) return id
+    val alias = aliases[id] ?: return null
+    return alias.takeIf { candidate -> prefixes.any { candidate.startsWith(it) } }
+}
+
 
 /**
  * Datos de la app: sesión, biblioteca, progreso y complementos.
@@ -69,6 +87,7 @@ class Repo(ctx: Context) {
     private val sp = ctx.getSharedPreferences("garyflix", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val manifests = ConcurrentHashMap<String, JSONObject>()
+    private val streamIds = ConcurrentHashMap<String, String>()
     private val urls = ConcurrentHashMap<String, String>()
     private var access: String? = sp.getString("access", null)
     private var refresh: String? = sp.getString("refresh", null)
@@ -461,9 +480,21 @@ class Repo(ctx: Context) {
                     genres = it.genres.ifEmpty { m.genres },
                 )
             } ?: continue
+            val imdbId = listOf("imdb_id", "imdbId").firstNotNullOfOrNull { key ->
+                meta.str(key)?.trim()?.takeIf { it.startsWith("tt", ignoreCase = true) }
+            }
+            if (imdbId != null) {
+                streamIds[m.id] = imdbId
+                streamIds[full.id] = imdbId
+            }
             val eps = (meta.optJSONArray("videos")?.objs() ?: emptyList()).mapNotNull { v ->
                 val vid = v.str("id") ?: return@mapNotNull null
-                Episode(vid, v.str("title") ?: v.str("name") ?: vid, v.optInt("season"), v.optInt("episode", v.optInt("number")))
+                val seasonNumber = v.optInt("season")
+                val episodeNumber = v.optInt("episode", v.optInt("number"))
+                if (imdbId != null && !vid.startsWith("tt", ignoreCase = true) && episodeNumber > 0) {
+                    streamIds[vid] = "$imdbId:$seasonNumber:$episodeNumber"
+                }
+                Episode(vid, v.str("title") ?: v.str("name") ?: vid, seasonNumber, episodeNumber)
             }.sortedWith(compareBy({ it.season }, { it.number }))
             return Detail(full, eps)
         }
@@ -477,7 +508,8 @@ class Repo(ctx: Context) {
                 async(Dispatchers.IO) {
                     val manifest = manifestOf(a) ?: return@async emptyList<StreamOption>()
                     if (!supportsStreams(manifest, type)) return@async emptyList<StreamOption>()
-                    val r = Net.call("GET", "${a.base}/stream/${Uri.encode(type)}/${Uri.encode(id, ":")}.json")
+                    val requestId = streamRequestId(manifest, type, id, streamIds) ?: return@async emptyList<StreamOption>()
+                    val r = Net.call("GET", "${a.base}/stream/${Uri.encode(type)}/${Uri.encode(requestId, ":")}.json")
                     if (!r.ok) return@async emptyList<StreamOption>()
                     val arr = try { JSONObject(r.body).optJSONArray("streams") } catch (e: Exception) { null }
                         ?: return@async emptyList<StreamOption>()
