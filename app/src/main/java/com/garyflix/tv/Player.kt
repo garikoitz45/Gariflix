@@ -62,7 +62,7 @@ fun PlayerScreen(repo: Repo, r: Route.Play, onClose: () -> Unit) {
         } else {
             val httpFactory = DefaultHttpDataSource.Factory()
                 .setConnectTimeoutMs(30_000)
-                .setReadTimeoutMs(60_000)
+                .setReadTimeoutMs(240_000)
                 .setAllowCrossProtocolRedirects(true)
             val dataSourceFactory = DefaultDataSource.Factory(ctx, httpFactory)
             ExoPlayer.Builder(ctx)
