@@ -1,6 +1,7 @@
 package com.garyflix.tv
 
 import android.content.Context
+import android.util.Log
 import org.libtorrent4j.*
 import org.libtorrent4j.alerts.*
 import java.io.File
@@ -146,7 +147,8 @@ object TorrentEngine {
                     thread(name = "Gariflix-Torrent-Client") {
                         try {
                             serve(client)
-                        } catch (_: Exception) {
+                        } catch (e: Exception) {
+                            Log.e("GariflixTorrent", "Fallo sirviendo el vídeo por HTTP", e)
                             try { client.close() } catch (_: Exception) {}
                         }
                     }
@@ -213,6 +215,16 @@ object TorrentEngine {
         }
         val length = end - start + 1
         val partial = range != null
+
+        // Esperar al primer bloque antes de enviar cabeceras: evita que VLC reciba
+        // una respuesta HTTP válida y agote su espera sin recibir datos.
+        if (method != "HEAD") {
+            val firstPiece = ((activeOffset + start) / activePieceLength.toLong()).toInt()
+            val firstByteEnd = minOf(end, start + 256L * 1024L - 1L)
+            val lastPiece = ((activeOffset + firstByteEnd) / activePieceLength.toLong()).toInt()
+            for (piece in firstPiece..lastPiece) awaitPiece(handle, piece)
+        }
+
         val output = client.getOutputStream()
         val status = if (partial) "206 Partial Content" else "200 OK"
 
@@ -285,6 +297,21 @@ object TorrentEngine {
             position += count
         }
         client.close()
+    }
+
+
+    private fun awaitPiece(handle: TorrentHandle, piece: Int) {
+        if (piece < 0) throw IllegalStateException("Índice de pieza torrent no válido")
+        if (handle.havePiece(piece)) return
+        handle.setPieceDeadline(piece, 0)
+        var waited = 0
+        while (!handle.havePiece(piece) && waited < 180000) {
+            Thread.sleep(250)
+            waited += 250
+        }
+        if (!handle.havePiece(piece)) {
+            throw IllegalStateException("Tiempo agotado descargando la pieza torrent")
+        }
     }
 
     fun stop() {
