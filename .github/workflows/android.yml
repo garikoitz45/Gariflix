@@ -12,7 +12,7 @@ jobs:
 
     steps:
       - name: Descargar código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Configurar Java 17
         uses: actions/setup-java@v5
@@ -35,7 +35,7 @@ jobs:
           ./gradlew --no-daemon clean assembleDebug
 
       - name: Publicar APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: Gariflix-AndroidTV
           path: app/build/outputs/apk/debug/*.apk
