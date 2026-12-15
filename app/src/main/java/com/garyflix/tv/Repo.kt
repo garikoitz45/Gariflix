@@ -34,31 +34,30 @@ private fun JSONArray.stringValues(): List<String> =
     }
 
 private fun supportsStreams(manifest: JSONObject, type: String): Boolean {
+    // El manifiesto puede omitir "types" o declarar los recursos con formatos
+    // distintos. En esos casos no descartamos el addon: probamos su endpoint
+    // /stream y dejamos que responda si ofrece fuentes para este contenido.
     val manifestTypes = manifest.optJSONArray("types")?.stringValues().orEmpty()
-    val catalogTypes = manifest.optJSONArray("catalogs")?.objs()
-        ?.mapNotNull { it.str("type") }
-        .orEmpty()
-    val addonTypes = manifestTypes.ifEmpty { catalogTypes }
-
-    if (addonTypes.isNotEmpty() && addonTypes.none { it.equals(type, ignoreCase = true) }) {
+    if (manifestTypes.isNotEmpty() && manifestTypes.none { it.equals(type, ignoreCase = true) }) {
         return false
     }
 
     val resources = manifest.optJSONArray("resources") ?: return true
-    val streamResourceTypes = (0 until resources.length()).mapNotNull { index ->
+    val streamResources = (0 until resources.length()).mapNotNull { index ->
         when (val resource = resources.opt(index)) {
-            is String -> if (resource == "stream") emptyList<String>() else null
-            is JSONObject -> if (resource.str("name") == "stream")
-                resource.optJSONArray("types")?.stringValues().orEmpty()
-            else null
+            is String -> if (resource.equals("stream", ignoreCase = true)) null else null
+            is JSONObject -> if (resource.str("name")?.equals("stream", ignoreCase = true) == true) {
+                resource.optJSONArray("types")?.stringValues()
+            } else null
             else -> null
         }
     }
 
-    if (streamResourceTypes.isEmpty()) return false
-    return streamResourceTypes.any { resourceTypes ->
-        val supportedTypes = resourceTypes.ifEmpty { addonTypes }
-        supportedTypes.isEmpty() || supportedTypes.any { it.equals(type, ignoreCase = true) }
+    // Si el manifiesto no permite identificar con certeza sus recursos,
+    // no bloqueamos la consulta: algunos addons usan manifests incompletos.
+    if (streamResources.isEmpty()) return true
+    return streamResources.any { supportedTypes ->
+        supportedTypes.isNullOrEmpty() || supportedTypes.any { it.equals(type, ignoreCase = true) }
     }
 }
 
