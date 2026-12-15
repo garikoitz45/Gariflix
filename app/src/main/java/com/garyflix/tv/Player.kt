@@ -132,7 +132,7 @@ fun PlayerScreen(repo: Repo, r: Route.Play, onClose: () -> Unit) {
                     append(": ")
                     append(e.message ?: e.cause?.message ?: "Error de reproducción")
                     e.cause?.message?.takeIf { it.isNotBlank() && it != e.message }?.let {
-                        append("\\n").append(it)
+                        append("\n").append(it)
                     }
                 }
             }
